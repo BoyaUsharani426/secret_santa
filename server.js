@@ -18,6 +18,14 @@ function findEmployee(email) {
   return null;
 }
 
+// Wishlist: any number of items, each a trimmed non-empty string (max 200 chars each)
+function cleanWishlist(input) {
+  if (!Array.isArray(input)) return [];
+  return input
+    .map(item => String(item == null ? '' : item).trim().slice(0, 200))
+    .filter(item => item.length > 0);
+}
+
 function newCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code;
@@ -35,10 +43,10 @@ function shuffle(arr) {
   return arr;
 }
 
-function addParticipant(room, emp) {
+function addParticipant(room, emp, wishlist) {
   const token = crypto.randomBytes(16).toString('hex');
   const id = crypto.randomBytes(4).toString('hex');
-  room.participants.set(token, { ...emp, id, token, target: null, revealed: false });
+  room.participants.set(token, { ...emp, id, token, wishlist: cleanWishlist(wishlist), target: null, revealed: false });
   room.emails.add(emp.email);
   return token;
 }
@@ -60,24 +68,26 @@ function getRoom(req, res) {
 
 // ---------- routes ----------
 // Admin creates a room (admin email must be in predefined list)
+// Body: { email, wishlist: [string, ...] }  (admin also plays, so admin adds their wishlist here)
 app.post('/api/rooms', (req, res) => {
   const emp = findEmployee(req.body.email);
   if (!emp) return res.status(403).json({ error: 'This email is not on the invite list' });
   const code = newCode();
   const room = { code, status: 'lobby', createdAt: Date.now(), participants: new Map(), emails: new Set(), adminToken: null };
-  room.adminToken = addParticipant(room, emp);
+  room.adminToken = addParticipant(room, emp, req.body.wishlist);
   rooms[code] = room;
   res.json({ code, token: room.adminToken });
 });
 
 // Participant joins with code + email (auto-verified, group auto-detected)
+// Body: { email, wishlist: [string, ...] }
 app.post('/api/rooms/:code/join', (req, res) => {
   const room = getRoom(req, res); if (!room) return;
   if (room.status !== 'lobby') return res.status(400).json({ error: 'Game already started' });
   const emp = findEmployee(req.body.email);
   if (!emp) return res.status(403).json({ error: 'This email is not on the invite list' });
   if (room.emails.has(emp.email)) return res.status(409).json({ error: 'This email has already joined' });
-  const token = addParticipant(room, emp);
+  const token = addParticipant(room, emp, req.body.wishlist);
   res.json({ code: room.code, token });
 });
 
@@ -121,6 +131,7 @@ app.post('/api/rooms/:code/start', (req, res) => {
 });
 
 // One-time reveal: name is returned only once, until admin resets it
+// The assigned person's wishlist is returned together with the name
 app.post('/api/rooms/:code/reveal', (req, res) => {
   const room = getRoom(req, res); if (!room) return;
   const me = room.participants.get(req.body.token);
@@ -132,7 +143,7 @@ app.post('/api/rooms/:code/reveal', (req, res) => {
   const decoys = [...room.participants.values()]
     .filter(p => p.group === me.group && p !== me && p !== me.target)
     .map(p => p.name);
-  res.json({ name: me.target.name, group: me.group, decoys });
+  res.json({ name: me.target.name, group: me.group, decoys, wishlist: me.target.wishlist });
 });
 
 // Admin recovery: lets one participant open their gift again (admin never sees the name)

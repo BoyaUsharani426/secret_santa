@@ -50,13 +50,29 @@ document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   $('#homeBtn').textContent = mode === 'create' ? 'Create Room 🎄' : 'Join the fun 🎁';
   err('#homeErr', '');
 });
+/* wishlist rows (any number of items) */
+function addWishRow() {
+  const row = document.createElement('div');
+  row.className = 'wish-row';
+  row.innerHTML = `<input class="wish-input" placeholder="e.g. Headphones" maxlength="200"><button type="button" class="wish-del" title="Remove">✕</button>`;
+  row.querySelector('.wish-del').onclick = () => row.remove();
+  $('#wishList').appendChild(row);
+  return row;
+}
+function getWishlist() {
+  return [...document.querySelectorAll('.wish-input')].map(i => i.value.trim()).filter(Boolean);
+}
+$('#addWish').onclick = () => addWishRow().querySelector('input').focus();
+addWishRow();
+
 $('#homeBtn').onclick = async () => {
   err('#homeErr', '');
   const email = $('#email').value.trim();
+  const wishlist = getWishlist();
   try {
     const d = mode === 'create'
-      ? await api('/rooms', 'POST', { email })
-      : await api(`/rooms/${$('#code').value.trim().toUpperCase()}/join`, 'POST', { email });
+      ? await api('/rooms', 'POST', { email, wishlist })
+      : await api(`/rooms/${$('#code').value.trim().toUpperCase()}/join`, 'POST', { email, wishlist });
     session = { code: d.code, token: d.token };
     localStorage.setItem('ss', JSON.stringify(session));
     poll();
@@ -143,6 +159,10 @@ async function openGift() {
   await spin(data.name, data.decoys);
   $('#slot').classList.add('final');
   confetti();
+  const wl = data.wishlist || [];
+  $('#stage').insertAdjacentHTML('beforeend', wl.length
+    ? `<div class="wish-show"><b>🎁 Their wishlist</b><ul>${wl.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>`
+    : `<div class="wish-show"><small>They haven't added a wishlist 🎁</small></div>`);
   $('#stage').insertAdjacentHTML('beforeend',
     `<p style="margin-top:16px">🤫 Shhh! Don't tell anyone.<br><small>This name is shown only once.</small></p>`);
   view = 'name';
