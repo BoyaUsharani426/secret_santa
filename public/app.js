@@ -88,11 +88,24 @@ $('#startBtn').onclick = async () => {
   try { await api(`/rooms/${session.code}/start`, 'POST', { token: session.token }); poll(); }
   catch (e) { err('#lobbyErr', e.message); }
 };
+/* avatars: put cartoon images in public/avatars/1.png ... N.png and set AVATAR_COUNT to N */
+const AVATAR_COUNT = 30;
+function avatarFor(name) {
+  let h = 0;
+  for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `avatars/${(h % AVATAR_COUNT) + 1}.png`;   // same name -> same avatar, always
+}
+const AVATAR_FALLBACK = `this.replaceWith(Object.assign(document.createElement('span'),{className:'avatar fallback',textContent:'🎅'}))`;
+const setHTML = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };  // avoid redraw/flicker every poll
+
 function renderLobby(s) {
   show('lobby');
   $('#roomCode').textContent = s.code;
-  const chips = g => s.participants.filter(p => p.group === g).map(p => `<span class="chip">${esc(p.name)}</span>`).join('');
-  $('#remoteChips').innerHTML = chips('remote'); $('#officeChips').innerHTML = chips('office');
+  const cards = g => s.participants.filter(p => p.group === g).map(p => {
+    const me = p.name === s.me.name;
+    return `<div class="pcard${me ? ' me' : ''}"><img class="avatar" src="${avatarFor(p.name)}" alt="" onerror="${AVATAR_FALLBACK}"><span class="pname">${esc(p.name)}</span>${me ? '<span class="you">👑 You</span>' : ''}</div>`;
+  }).join('');
+  setHTML($('#remoteChips'), cards('remote')); setHTML($('#officeChips'), cards('office'));
   $('#rc').textContent = s.participants.filter(p => p.group === 'remote').length;
   $('#oc').textContent = s.participants.filter(p => p.group === 'office').length;
   $('#startBtn').classList.toggle('hidden', !s.me.isAdmin);
