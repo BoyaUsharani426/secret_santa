@@ -78,12 +78,10 @@ $('#startBtn').onclick = async () => {
   try { await api('/start', 'POST', { token: session.token }); poll(); }
   catch (e) { err('#lobbyErr', e.message); }
 };
-/* avatars: put cartoon images in public/avatars/1.png ... N.png and set AVATAR_COUNT to N */
-const AVATAR_COUNT = 30;
-function avatarFor(name) {
-  let h = 0;
-  for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return `avatars/${(h % AVATAR_COUNT) + 1}.png`;   // same name -> same avatar, always
+/* avatars: put cartoon images (any file names) in public/avatars. The server gives each person a different one. */
+function avatarHTML(p) {
+  if (!p.avatar) return `<span class="avatar fallback">🎅</span>`;
+  return `<img class="avatar" src="avatars/${encodeURIComponent(p.avatar)}" alt="" onerror="${AVATAR_FALLBACK}">`;
 }
 const AVATAR_FALLBACK = `this.replaceWith(Object.assign(document.createElement('span'),{className:'avatar fallback',textContent:'🎅'}))`;
 const setHTML = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };  // avoid redraw/flicker every poll
@@ -93,7 +91,7 @@ function renderLobby(s) {
   const cards = g => s.participants.filter(p => p.group === g).map(p => {
     const me = p.name === s.me.name;
     const proj = p.group === 'remote' ? `<span style="font-size:.65rem;opacity:.75">${esc(p.project)}</span>` : '';
-    return `<div class="pcard${me ? ' me' : ''}"><img class="avatar" src="${avatarFor(p.name)}" alt="" onerror="${AVATAR_FALLBACK}"><span class="pname">${esc(p.name)}</span>${proj}${me ? '<span class="you">👑 You</span>' : ''}</div>`;
+    return `<div class="pcard${me ? ' me' : ''}">${avatarHTML(p)}<span class="pname">${esc(p.name)}</span>${proj}${me ? '<span class="you">👑 You</span>' : ''}</div>`;
   }).join('');
   setHTML($('#remoteChips'), cards('remote')); setHTML($('#officeChips'), cards('office'));
   $('#rc').textContent = s.participants.filter(p => p.group === 'remote').length;

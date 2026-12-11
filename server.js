@@ -91,10 +91,23 @@ function shuffle(arr) {
   return arr;
 }
 
+// Avatars: any image files inside public/avatars (any file names).
+// Each new participant gets a random avatar that nobody else has yet (repeats only if people > images).
+const AVATAR_DIR = path.join(__dirname, 'public', 'avatars');
+function pickAvatar() {
+  let files = [];
+  try { files = fs.readdirSync(AVATAR_DIR).filter(f => /\.(png|jpe?g|webp|gif|svg)$/i.test(f)); } catch (e) { /* no folder */ }
+  if (!files.length) return null;
+  const used = new Set([...game.participants.values()].map(p => p.avatar));
+  const free = files.filter(f => !used.has(f));
+  const pool = free.length ? free : files;
+  return pool[crypto.randomInt(pool.length)];
+}
+
 function addParticipant(emp, wishlist) {
   const token = crypto.randomBytes(16).toString('hex');
   const id = crypto.randomBytes(4).toString('hex');
-  game.participants.set(token, { ...emp, id, token, wishlist, target: null, revealed: false });
+  game.participants.set(token, { ...emp, id, token, wishlist, avatar: pickAvatar(), target: null, revealed: false });
   return token;
 }
 
@@ -138,10 +151,15 @@ app.get('/api/state', (req, res) => {
   if (!me) return res.status(401).json({ error: 'Invalid session' });
   const all = [...game.participants.values()];
 
+  // People saved before avatars existed get one now
+  let filled = false;
+  for (const p of all) if (!p.avatar) { p.avatar = pickAvatar(); if (p.avatar) filled = true; }
+  if (filled) save();
+
   const out = {
     status: game.status,
     me: { name: me.name, group: me.group, isAdmin: me.isAdmin, revealed: me.revealed },
-    participants: all.map(p => ({ name: p.name, group: p.group, project: p.project })),
+    participants: all.map(p => ({ name: p.name, group: p.group, project: p.project, avatar: p.avatar || null })),
   };
   // Admin sees who has opened their Secret Santa (NOT who got whom)
   if (me.isAdmin && game.status === 'started') {
