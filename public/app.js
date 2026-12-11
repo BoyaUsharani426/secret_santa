@@ -2,7 +2,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let session = JSON.parse(localStorage.getItem('ss') || 'null');
-let mode = 'join', revealing = false, view = '';
+let revealing = false, view = '';
 
 /* ---------- decoration ---------- */
 for (let i = 0; i < 45; i++) {
@@ -43,13 +43,6 @@ function show(id) {
 function err(id, msg) { const e = $(id); e.textContent = msg; e.classList.toggle('hidden', !msg); }
 
 /* ---------- home ---------- */
-document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
-  mode = t.dataset.tab;
-  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
-  $('#code').classList.toggle('hidden', mode === 'create');
-  $('#homeBtn').textContent = mode === 'create' ? 'Create Room 🎄' : 'Join the fun 🎁';
-  err('#homeErr', '');
-});
 /* wishlist rows (any number of items) */
 function addWishRow() {
   const row = document.createElement('div');
@@ -70,22 +63,19 @@ $('#homeBtn').onclick = async () => {
   const email = $('#email').value.trim();
   const wishlist = getWishlist();
   try {
-    const d = mode === 'create'
-      ? await api('/rooms', 'POST', { email, wishlist })
-      : await api(`/rooms/${$('#code').value.trim().toUpperCase()}/join`, 'POST', { email, wishlist });
-    session = { code: d.code, token: d.token };
+    const d = await api('/login', 'POST', { email, wishlist });
+    session = { token: d.token };
     localStorage.setItem('ss', JSON.stringify(session));
     poll();
   } catch (e) { err('#homeErr', e.message); }
 };
 $('#leave').onclick = leave;
 function leave() { localStorage.removeItem('ss'); location.reload(); }
-$('#roomCode').onclick = () => { navigator.clipboard?.writeText(session.code); $('#roomCode').style.opacity = .6; setTimeout(()=>$('#roomCode').style.opacity=1, 300); };
 
 /* ---------- lobby ---------- */
 $('#startBtn').onclick = async () => {
   err('#lobbyErr', '');
-  try { await api(`/rooms/${session.code}/start`, 'POST', { token: session.token }); poll(); }
+  try { await api('/start', 'POST', { token: session.token }); poll(); }
   catch (e) { err('#lobbyErr', e.message); }
 };
 /* avatars: put cartoon images in public/avatars/1.png ... N.png and set AVATAR_COUNT to N */
@@ -100,10 +90,10 @@ const setHTML = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML
 
 function renderLobby(s) {
   show('lobby');
-  $('#roomCode').textContent = s.code;
   const cards = g => s.participants.filter(p => p.group === g).map(p => {
     const me = p.name === s.me.name;
-    return `<div class="pcard${me ? ' me' : ''}"><img class="avatar" src="${avatarFor(p.name)}" alt="" onerror="${AVATAR_FALLBACK}"><span class="pname">${esc(p.name)}</span>${me ? '<span class="you">👑 You</span>' : ''}</div>`;
+    const proj = p.group === 'remote' ? `<span style="font-size:.65rem;opacity:.75">${esc(p.project)}</span>` : '';
+    return `<div class="pcard${me ? ' me' : ''}"><img class="avatar" src="${avatarFor(p.name)}" alt="" onerror="${AVATAR_FALLBACK}"><span class="pname">${esc(p.name)}</span>${proj}${me ? '<span class="you">👑 You</span>' : ''}</div>`;
   }).join('');
   setHTML($('#remoteChips'), cards('remote')); setHTML($('#officeChips'), cards('office'));
   $('#rc').textContent = s.participants.filter(p => p.group === 'remote').length;
@@ -149,7 +139,7 @@ $('#progress').onclick = async e => {
   if (!id) return;
   if (!confirm('Let this person open their gift again?')) return;
   try {
-    await api(`/rooms/${session.code}/reset`, 'POST', { token: session.token, id });
+    await api('/reset', 'POST', { token: session.token, id });
     poll();
   } catch (er) { alert(er.message); }
 };
@@ -162,7 +152,7 @@ $('#stage').onclick = e => {
 async function openGift() {
   revealing = true;
   let data;
-  try { data = await api(`/rooms/${session.code}/reveal`, 'POST', { token: session.token }); }
+  try { data = await api('/reveal', 'POST', { token: session.token }); }
   catch (e) { revealing = false; return; }
   if (data.already) { revealing = false; return; }
 
@@ -198,7 +188,7 @@ function spin(finalName, decoys) {
 async function poll() {
   if (!session) return;
   try {
-    const s = await api(`/rooms/${session.code}/state?token=${session.token}`);
+    const s = await api(`/state?token=${session.token}`);
     s.status === 'lobby' ? renderLobby(s) : renderGame(s);
   } catch (e) {
     if (/not found|Invalid session/i.test(e.message)) leave();
@@ -206,4 +196,3 @@ async function poll() {
 }
 if (session) poll(); else show('home');
 setInterval(poll, 2000);
-$('#code').classList.remove('hidden');

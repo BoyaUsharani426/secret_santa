@@ -14,12 +14,7 @@
 
   <!-- HOME -->
   <div id="home" class="card">
-    <div class="tabs">
-      <button class="tab active" data-tab="join">Join Room</button>
-      <button class="tab" data-tab="create">Create Room</button>
-    </div>
     <div id="homeErr" class="err hidden"></div>
-    <input id="code" placeholder="ROOM CODE" maxlength="6">
     <input id="email" type="email" placeholder="Your work email">
     <div class="group-title">🎁 My Wishlist</div>
     <div id="wishList"></div>
@@ -30,8 +25,6 @@
   <!-- LOBBY -->
   <div id="lobby" class="card hidden">
     <h2>Waiting Room</h2>
-    <div class="roomcode" id="roomCode" title="Click to copy"></div>
-    <div class="hint">Share this code with your team (tap to copy)</div>
     <div id="lobbyErr" class="err hidden"></div>
     <div class="group-title">🏡 Remote (<span id="rc">0</span>)</div>
     <div class="chips" id="remoteChips"></div>
@@ -51,7 +44,7 @@
     </div>
   </div>
 
-  <button class="small hidden" id="leave">Leave room</button>
+  <button class="small hidden" id="leave">Log out</button>
 </div>
 
 <script src="app.js"></script>

@@ -1,7 +1,7 @@
 {
   "name": "secret-santa",
   "version": "1.0.0",
-  "description": "Christmas themed Secret Santa game with rooms, remote/office groups and one-time reveal",
+  "description": "Christmas themed Secret Santa game with Excel employee list, office/project-wise groups and one-time reveal",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -10,6 +10,7 @@
     "node": ">=16"
   },
   "dependencies": {
-    "express": "^4.19.2"
+    "express": "^4.19.2",
+    "xlsx": "^0.18.5"
   }
 }
